@@ -8,16 +8,6 @@ import (
 	"github.com/xtls/xray-core/transport/internet/stat"
 )
 
-var transportListenerCache = make(map[string]ListenFunc)
-
-func RegisterTransportListener(protocol string, listener ListenFunc) error {
-	if _, found := transportListenerCache[protocol]; found {
-		return errors.New(protocol, " listener already registered.").AtError()
-	}
-	transportListenerCache[protocol] = listener
-	return nil
-}
-
 type ConnHandler func(stat.Connection)
 
 type ListenFunc func(ctx context.Context, address net.Address, port net.Port, settings *MemoryStreamConfig, handler ConnHandler) (Listener, error)
@@ -38,9 +28,9 @@ func ListenUnix(ctx context.Context, address net.Address, settings *MemoryStream
 	}
 
 	protocol := settings.ProtocolName
-	listenFunc := transportListenerCache[protocol]
+	listenFunc := Transports[protocol].Listen
 	if listenFunc == nil {
-		return nil, errors.New(protocol, " unix listener not registered.").AtError()
+		return nil, errors.New(protocol, " unix listener not registered.")
 	}
 	listener, err := listenFunc(ctx, address, net.Port(0), settings, handler)
 	if err != nil {
@@ -65,11 +55,14 @@ func ListenTCP(ctx context.Context, address net.Address, port net.Port, settings
 	if address.Family().IsDomain() {
 		return nil, errors.New("domain address is not allowed for listening: ", address.Domain())
 	}
+	if port == 0 {
+		return nil, errors.New("port 0 is not allowed for listening on TCP")
+	}
 
 	protocol := settings.ProtocolName
-	listenFunc := transportListenerCache[protocol]
+	listenFunc := Transports[protocol].Listen
 	if listenFunc == nil {
-		return nil, errors.New(protocol, " listener not registered.").AtError()
+		return nil, errors.New(protocol, " listener not registered.")
 	}
 	listener, err := listenFunc(ctx, address, port, settings, handler)
 	if err != nil {

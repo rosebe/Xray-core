@@ -1,6 +1,7 @@
 package shadowsocks
 
 import (
+	"context"
 	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -33,6 +34,9 @@ func (v *Validator) Add(u *protocol.MemoryUser) error {
 	if !account.Cipher.IsAEAD() && len(v.users) > 0 {
 		return errors.New("The cipher is not support Single-port Multi-user")
 	}
+	if account.Ctx == nil {
+		account.Ctx, account.Cancel = context.WithCancel(context.Background())
+	}
 	v.users = append(v.users, u)
 
 	if !v.behaviorFused {
@@ -58,6 +62,7 @@ func (v *Validator) Del(email string) error {
 	for i, u := range v.users {
 		if strings.EqualFold(u.Email, email) {
 			idx = i
+			u.Account.(*MemoryAccount).Cancel()
 			break
 		}
 	}
@@ -145,7 +150,6 @@ func (v *Validator) Get(bs []byte, command protocol.RequestCommand) (u *protocol
 		} else {
 			u = user
 			ivLen = user.Account.(*MemoryAccount).Cipher.IVSize()
-			// err = user.Account.(*MemoryAccount).CheckIV(bs[:ivLen]) // The IV size of None Cipher is 0.
 			return
 		}
 	}
