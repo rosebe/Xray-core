@@ -81,7 +81,7 @@ func dialWebSocket(ctx context.Context, dest net.Destination, streamSettings *in
 	if tConfig != nil {
 		origin, variant = "https://"+host, "wss"
 		_, userAgent = tls.GetBrowser(tConfig.Fingerprint)
-		tlsConfig = tConfig.GetTLSConfig(tls.WithDestination(dest), tls.WithNextProto("http/1.1")) // may take a DNS query for ECH
+		tlsConfig = tConfig.GetTLSConfig(tls.WithDestination(dest), tls.WithNextProto("h2", "http/1.1")) // may take a DNS query for ECH
 	}
 	header := wsSettings.GetRequestHeader(userAgent, variant)
 	header.Set("Host", host)
